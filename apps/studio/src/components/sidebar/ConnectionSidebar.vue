@@ -144,6 +144,21 @@
             />
             <sidebar-loading v-else-if="loading" />
             <div
+              v-else-if="isSearchNoResult"
+              class="empty"
+            >
+              <div class="empty-title">
+                No connections match "{{ connFilter }}"
+              </div>
+              <div class="empty-subtitle">
+                Try a different search term or
+                <a
+                  href=""
+                  @click.prevent="clearFilter"
+                >clear the filter</a>
+              </div>
+            </div>
+            <div
               v-else-if="empty"
               class="empty"
             >
@@ -369,6 +384,7 @@ export default {
   data: () => ({
     split: null,
     sortables: {
+      lastUsed: "Recent",
       labelColor: "Color",
       id: "Created",
       name: "Name",
@@ -388,7 +404,9 @@ export default {
       await this.$settings.set('connectionsSortOrder', newSort.order)
       await this.$settings.set('connectionsSortBy', newSort.field)
       if (!this.sortInitialized) return
-      await this.reorderBySort(newSort)
+      if (newSort.field !== 'lastUsed') {
+        await this.reorderBySort(newSort)
+      }
     },
   },
   computed: {
@@ -396,7 +414,8 @@ export default {
       connectionsLoading: 'loading',
       connectionsError: 'error',
       connectionFilter: 'filter',
-      pendingSaveIds: 'pendingSaveIds'
+      pendingSaveIds: 'pendingSaveIds',
+      allConnections: 'items'
     }),
     ...mapState('data/connectionFolders', {
       folders: 'items',
@@ -421,8 +440,14 @@ export default {
         this.$store.dispatch('data/connections/setConnectionFilter', newFilter);
       }
     },
+    hasAnyConnections() {
+      return this.allConnections?.length > 0
+    },
     empty() {
       return !this.filteredConnections?.length
+    },
+    isSearchNoResult() {
+      return this.empty && this.hasAnyConnections && this.connFilter
     },
     noPins() {
       return !this.pinnedConnections?.length;
@@ -458,7 +483,17 @@ export default {
     },
     sortedConnections() {
       let result = []
-      if (this.sort.field === 'labelColor') {
+      if (this.sort.field === 'lastUsed') {
+        const usedMap = {}
+        this.usedConfigs.forEach(uc => {
+          if (uc.connectionId) {
+            usedMap[uc.connectionId] = uc.updatedAt
+          }
+        })
+        result = _.orderBy(this.filteredConnections, (c) => {
+          return usedMap[c.id] || c.updatedAt
+        })
+      } else if (this.sort.field === 'labelColor') {
         const mappings = {
           default: -1,
           red: 0,
@@ -605,7 +640,15 @@ export default {
     },
     applySortOrder(connections, sort) {
       let result
-      if (sort.field === 'labelColor') {
+      if (sort.field === 'lastUsed') {
+        const usedMap = {}
+        this.usedConfigs.forEach(uc => {
+          if (uc.connectionId) {
+            usedMap[uc.connectionId] = uc.updatedAt
+          }
+        })
+        result = _.orderBy(connections, (c) => usedMap[c.id] || c.updatedAt)
+      } else if (sort.field === 'labelColor') {
         const mappings = { default: -1, red: 0, orange: 1, yellow: 2, green: 3, blue: 4, purple: 5, pink: 6 }
         result = _.orderBy(connections, (c) => mappings[c.labelColor] ?? -1)
       } else {

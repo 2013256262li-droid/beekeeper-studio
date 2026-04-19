@@ -111,8 +111,9 @@ export default {
         })
     },
     classList() {
+      const activeConnection = this.savedConnection || this.config
       return {
-        'active': this.savedConnection && this.selectedConfig ? this.savedConnection === this.selectedConfig : false
+        'active': activeConnection && this.selectedConfig ? activeConnection.id === this.selectedConfig.id : false
       }
     },
     labelColor() {
