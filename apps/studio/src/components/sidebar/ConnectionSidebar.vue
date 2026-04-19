@@ -392,6 +392,8 @@ export default {
     },
     sort: { field: 'name', order: 'asc' },
     sortInitialized: false,
+    _lastSortField: null,
+    _isUpdatingSortOrder: false,
     sizes: [33, 33, 33],
     folderModalName: '',
     folderModalItem: null,
@@ -401,6 +403,25 @@ export default {
   }),
   watch: {
     async sort(newSort) {
+      if (this._isUpdatingSortOrder) return
+
+      const isSwitchingToLastUsed = this._lastSortField !== null &&
+        this._lastSortField !== 'lastUsed' &&
+        newSort.field === 'lastUsed'
+
+      this._lastSortField = newSort.field
+
+      if (isSwitchingToLastUsed && newSort.order === 'asc') {
+        this._isUpdatingSortOrder = true
+        this.$nextTick(() => {
+          this.sort.order = 'desc'
+          this._isUpdatingSortOrder = false
+        })
+        await this.$settings.set('connectionsSortOrder', 'desc')
+        await this.$settings.set('connectionsSortBy', 'lastUsed')
+        return
+      }
+
       await this.$settings.set('connectionsSortOrder', newSort.order)
       await this.$settings.set('connectionsSortBy', newSort.field)
       if (!this.sortInitialized) return
@@ -520,7 +541,8 @@ export default {
       this.$settings.get('connectionsSortOrder', 'asc')
     ]);
     this.sort.field = field
-    this.sort.order = order
+    this.sort.order = (field === 'lastUsed' && order === 'asc') ? 'desc' : order
+    this._lastSortField = field
     this.$nextTick(() => { this.sortInitialized = true })
   },
   methods: {
@@ -766,5 +788,15 @@ export default {
 }
 .drag-pending {
   opacity: 0.5;
+}
+.empty-subtitle {
+  margin-top: 8px;
+  color: #666;
+  font-size: 0.8rem;
+  a {
+    color: #1976d2;
+    text-decoration: underline;
+    cursor: pointer;
+  }
 }
 </style>
